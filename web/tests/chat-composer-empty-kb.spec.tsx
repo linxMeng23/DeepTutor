@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Database, MessageSquare } from "lucide-react";
 
 import ChatComposer from "@/components/chat/home/ChatComposer";
+import type { ContextBudget } from "@/components/chat/home/ContextBudgetChip";
 import type { CapabilityDef } from "@/features/capabilities/presentation";
 
 vi.mock("react-i18next", () => ({
@@ -33,10 +34,14 @@ function Harness({
   knowledgeBases = [],
   selectedKnowledgeBases = [],
   onAddFiles = () => {},
+  contextBudget,
+  onDraftTaskIdsChange,
 }: {
   knowledgeBases?: { name: string }[];
   selectedKnowledgeBases?: string[];
   onAddFiles?: (files: File[]) => void;
+  contextBudget?: ContextBudget;
+  onDraftTaskIdsChange?: (ids: string[]) => void;
 }) {
   const [spaceOpen, setSpaceOpen] = useState(false);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -62,6 +67,8 @@ function Harness({
       attachmentError={null}
       activeCap={activeCap}
       knowledgeBases={knowledgeBases}
+      contextBudget={contextBudget}
+      onDraftTaskIdsChange={onDraftTaskIdsChange}
       llmOptions={[]}
       activeLLMDefault={null}
       llmSelection={null}
@@ -155,6 +162,32 @@ it("shows the selected knowledge base beside Resources instead of above the inpu
   expect(dialog?.textContent).toContain("Chemistry")
 });
 
+it("shows the context breakdown when a measured budget arrives", async () => {
+  const { rerender } = render(<Harness />);
+  expect(screen.queryByLabelText("contextBudget.chipAria")).not.toBeInTheDocument();
+
+  rerender(
+    <Harness contextBudget={{ window: 100, used_tokens: 25, free_tokens: 75, segments: [] }} />,
+  );
+  const chip = await screen.findByRole("button", { name: "contextBudget.chipAria" });
+  expect(chip).toHaveTextContent("25%");
+  fireEvent.click(chip);
+  expect(screen.getByRole("dialog", { name: "contextBudget.title" })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(chip).toHaveAttribute("aria-expanded", "false");
+});
+
+it("opens the task picker from Resources and returns to the list on Escape", async () => {
+  render(<Harness onDraftTaskIdsChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Resources" }));
+  const tasks = await screen.findByRole("button", { name: /tasks\.linked/ });
+  expect(screen.queryByLabelText("tasks.search")).not.toBeInTheDocument();
+
+  fireEvent.click(tasks);
+  const search = await screen.findByRole("textbox", { name: "tasks.search" });
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(await screen.findByRole("button", { name: /tasks\.linked/ })).toBeInTheDocument();
+});
 
 it("opens the rear camera from a focusable button and accepts the same photo after cancellation", async () => {
   const onAddFiles = vi.fn();

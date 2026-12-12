@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   memo,
   useCallback,
@@ -58,7 +59,7 @@ import { countSelectedBookPages, type SelectedBookReference } from "@/lib/book-r
 import type { SelectedReadingReference } from "@/lib/reading-references";
 import { usePartnerRoster } from "@/hooks/usePartnerRoster";
 import { usePartnerGroups } from "@/hooks/usePartnerGroups";
-import ContextBudgetChip, { type ContextBudget } from "./ContextBudgetChip";
+import type { ContextBudget } from "./ContextBudgetChip";
 import ComposerResources, {
   type ComposerResourceItem,
 } from "./ComposerResources";
@@ -73,7 +74,6 @@ import type { ComposerResourceCatalog } from "@/hooks/useComposerResources";
 import type { ResourceSelection } from "@/features/chat/ChatStateAdapter";
 import { CREATE_KINDS, isCreationKind } from "@/lib/creations";
 
-import TaskLinkSelector from "@/components/tasks/TaskLinkSelector";
 import { useTaskBoard } from "@/lib/task-board-store";
 import { sessionTaskLinks } from "@/lib/task-board-api";
 
@@ -114,6 +114,25 @@ import Tooltip from "@/shared/ui/Tooltip";
 import { useCapabilityLabel } from "@/features/ui-layout/tokens";
 import { usePageCustomization } from "@/context/PageCustomizationContext";
 import { useUiLayout } from "@/hooks/useUiLayout";
+
+// The composer needs neither control until a turn has a measured context
+// budget or the user opens the task picker under Resources.
+const ContextBudgetChip = dynamic(() => import("./ContextBudgetChip"), {
+  ssr: false,
+  loading: () => <span aria-hidden="true" className="h-8 w-16 shrink-0" />,
+});
+
+const TaskLinkSelector = dynamic(() => import("@/components/tasks/TaskLinkSelector"), {
+  ssr: false,
+  loading: function TaskLinkLoading() {
+    const { t } = useTranslation();
+    return (
+      <p role="status" className="min-h-32 p-3 text-sm text-[var(--muted-foreground)]">
+        {t("kanban.loading")}
+      </p>
+    );
+  },
+});
 
 interface PendingAttachment {
   type: string;
